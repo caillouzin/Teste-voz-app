@@ -40,13 +40,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (status == TextToSpeech.SUCCESS) {
             val resultado = tts.setLanguage(Locale("pt", "BR"))
             ttsPronto = resultado != TextToSpeech.LANG_MISSING_DATA &&
-                        resultado != TextToSpeech.LANG_NOT_SUPPORTED
+                resultado != TextToSpeech.LANG_NOT_SUPPORTED
         }
     }
 
     override fun onDestroy() {
-        tts.stop()
-        tts.shutdown()
+        if (::tts.isInitialized) {
+            tts.stop()
+            tts.shutdown()
+        }
         super.onDestroy()
     }
 }
