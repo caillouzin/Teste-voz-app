@@ -195,3 +195,267 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             verificarPermissaoEAbrirCamera()
         }
 
+        btnLerImagem.setOnClickListener {
+            selecionarImagemLauncher.launch("image/*")
+        }
+
+        btnLimpar.setOnClickListener {
+            if (::tts.isInitialized) {
+                tts.stop()
+            }
+            edtTexto.setText("")
+            cardImagem.visibility = View.GONE
+            imgPreview.setImageURI(null)
+        }
+    }
+
+    private fun verificarPermissaoEAbrirCamera() {
+        val temPermissao = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (temPermissao) {
+            abrirCamera()
+        } else {
+            pedirPermissaoCameraLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun abrirCamera() {
+        try {
+            val pastaImagens = File(cacheDir, "images").apply {
+                if (!exists()) mkdirs()
+            }
+            val ficheiroFoto = File(pastaImagens, "captura_ocr.jpg")
+            val uri = FileProvider.getUriForFile(
+                this,
+                "${packageName}.fileprovider",
+                ficheiroFoto
+            )
+            fotoCameraUri = uri
+            tirarFotoLauncher.launch(uri)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Erro ao abrir a câmera: ${e.localizedMessage ?: "falha"}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun aplicarVozAtual(voz: Voice) {
+        try {
+            tts.language = voz.locale
+            tts.voice = voz
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun configurarVozesDisponiveis() {
+        val todasVozes = tts.voices?.toList().orEmpty()
+        val vozesPt = todasVozes.filter { voz ->
+            voz.locale.language.equals("pt", ignoreCase = true)
+        }
+
+        vozesDisponiveis = if (vozesPt.isNotEmpty()) {
+            vozesPt.sortedWith(
+                compareBy<Voice> { it.isNetworkConnectionRequired }
+                    .thenByDescending { it.locale.country.equals("BR", ignoreCase = true) }
+                    .thenBy { it.name }
+            )
+        } else {
+            todasVozes.sortedWith(
+                compareBy<Voice> { it.isNetworkConnectionRequired }
+                    .thenBy { it.name }
+            )
+        }
+
+        if (vozesDisponiveis.isEmpty()) {
+            spinnerVoz.adapter = ArrayAdapter(
+                this,
+                android.R.layout.simple_spinner_item,
+                listOf("Voz padrão do sistema")
+            ).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            return
+        }
+
+        val nomesVozes = vozesDisponiveis.mapIndexed { index, voz ->
+            val regiao = voz.locale.country.takeIf { it.isNotBlank() }?.let { "-$it" }.orEmpty()
+            val modo = if (voz.isNetworkConnectionRequired) "online" else "local"
+            "Voz ${index + 1}: ${voz.locale.language}$regiao ($modo)"
+        }
+
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            nomesVozes
+        ).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        spinnerVoz.adapter = adapter
+
+        val indiceInicial = 0
+        spinnerVoz.setSelection(indiceInicial)
+        vozSelecionada = vozesDisponiveis.getOrNull(indiceInicial)
+        vozSelecionada?.let { aplicarVozAtual(it) }
+    }
+
+    private fun reconhecerTextoDaImagem(uri: Uri) {
+        try {
+            val imagem = InputImage.fromFilePath(this, uri)
+            Toast.makeText(this, "A ler texto da imagem...", Toast.LENGTH_SHORT).show()
+
+            reconhecedorTexto.process(imagem)
+                .addOnSuccessListener { visionText ->
+                    val textoExtraido = visionText.text.trim()
+                    if (textoExtraido.isEmpty()) {
+                        Toast.makeText(
+                            this,
+                            "Nenhum texto encontrado na imagem",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        edtTexto.setText(textoExtraido)
+                        traduzirParaPortugues(textoExtraido)
+                    }
+                }
+                .addOnFailureListener { erro ->
+                    Toast.makeText(
+                        this,
+                        "Erro no OCR: ${erro.localizedMessage ?: "falha ao ler imagem"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Não foi possível abrir a imagem: ${e.localizedMessage ?: "erro"}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun traduzirParaPortugues(textoOriginal: String) {
+        Toast.makeText(this, "A traduzir online...", Toast.LENGTH_SHORT).show()
+
+        val blocos = dividirEmBlocos(textoOriginal, 400)
+
+        Thread {
+            try {
+                val traducaoCompleta = StringBuilder()
+
+                for (bloco in blocos) {
+                    val textoCodificado = URLEncoder.encode(bloco, "UTF-8")
+                    val url = URL("https://api.mymemory.translated.net/get?q=$textoCodificado&langpair=en|pt")
+                    val conexao = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                    }
+
+                    try {
+                        val codigo = conexao.responseCode
+                        if (codigo !in 200..299) {
+                            throw Exception("HTTP $codigo")
+                        }
+
+                        val resposta = BufferedReader(InputStreamReader(conexao.inputStream)).use { reader ->
+                            reader.readText()
+                        }
+
+                        val json = JSONObject(resposta)
+                        val responseData = json.optJSONObject("responseData")
+                        val traduzido = responseData?.optString("translatedText", "")?.trim().orEmpty()
+
+                        if (traduzido.isEmpty()) {
+                            throw Exception("Resposta vazia da API")
+                        }
+
+                        if (traducaoCompleta.isNotEmpty()) {
+                            traducaoCompleta.append("\n")
+                        }
+                        traducaoCompleta.append(traduzido)
+                    } finally {
+                        conexao.disconnect()
+                    }
+                }
+
+                val resultadoFinal = traducaoCompleta.toString()
+                runOnUiThread {
+                    edtTexto.setText(resultadoFinal)
+                    Toast.makeText(this, "Texto traduzido!", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        "Erro na tradução online: ${e.localizedMessage ?: "sem ligação"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun dividirEmBlocos(texto: String, limiteChars: Int): List<String> {
+        if (texto.length <= limiteChars) return listOf(texto)
+
+        val linhas = texto.split("\n")
+        val blocos = mutableListOf<String>()
+        val atual = StringBuilder()
+
+        for (linha in linhas) {
+            val candidato = if (atual.isEmpty()) linha else "${atual}\n$linha"
+            if (candidato.length <= limiteChars) {
+                atual.clear()
+                atual.append(candidato)
+            } else {
+                if (atual.isNotEmpty()) {
+                    blocos.add(atual.toString())
+                    atual.clear()
+                }
+                if (linha.length <= limiteChars) {
+                    atual.append(linha)
+                } else {
+                    var inicio = 0
+                    while (inicio < linha.length) {
+                        val fim = (inicio + limiteChars).coerceAtMost(linha.length)
+                        blocos.add(linha.substring(inicio, fim))
+                        inicio = fim
+                    }
+                }
+            }
+        }
+
+        if (atual.isNotEmpty()) {
+            blocos.add(atual.toString())
+        }
+
+        return blocos
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val result = tts.setLanguage(Locale("pt", "BR"))
+            isTtsReady = result != TextToSpeech.LANG_MISSING_DATA &&
+                result != TextToSpeech.LANG_NOT_SUPPORTED
+            if (!isTtsReady) {
+                tts.language = Locale.getDefault()
+                isTtsReady = true
+            }
+            configurarVozesDisponiveis()
+        }
+    }
+
+    override fun onDestroy() {
+        reconhecedorTexto.close()
+        if (::tts.isInitialized) {
+            tts.stop()
+            tts.shutdown()
+        }
+        super.onDestroy()
+    }
+}
