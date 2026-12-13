@@ -87,11 +87,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 position: Int,
                 id: Long
             ) {
-                vozSelecionada = vozesDisponiveis.getOrNull(position)
-                vozSelecionada?.let { voz ->
-                    if (isTtsReady) {
-                        tts.voice = voz
-                    }
+                val voz = vozesDisponiveis.getOrNull(position)
+                vozSelecionada = voz
+                if (voz != null && isTtsReady) {
+                    aplicarVozAtual(voz)
                 }
             }
 
@@ -149,7 +148,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } else if (!isTtsReady) {
                 Toast.makeText(this, "O motor de voz ainda está a iniciar...", Toast.LENGTH_SHORT).show()
             } else {
-                vozSelecionada?.let { tts.voice = it }
+                vozSelecionada?.let { aplicarVozAtual(it) }
                 tts.setPitch(tomFala)
                 tts.setSpeechRate(velocidadeFala)
                 val params = Bundle().apply {
@@ -173,6 +172,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun aplicarVozAtual(voz: Voice) {
+        try {
+            tts.language = voz.locale
+            tts.voice = voz
+        } catch (_: Exception) {
+        }
+    }
+
     private fun configurarVozesDisponiveis() {
         val todasVozes = tts.voices?.toList().orEmpty()
         val vozesPt = todasVozes.filter { voz ->
@@ -180,9 +187,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         vozesDisponiveis = if (vozesPt.isNotEmpty()) {
-            vozesPt.sortedBy { it.name }
+            vozesPt.sortedWith(
+                compareBy<Voice> { it.isNetworkConnectionRequired }
+                    .thenByDescending { it.locale.country.equals("BR", ignoreCase = true) }
+                    .thenBy { it.name }
+            )
         } else {
-            todasVozes.sortedBy { it.name }
+            todasVozes.sortedWith(
+                compareBy<Voice> { it.isNetworkConnectionRequired }
+                    .thenBy { it.name }
+            )
         }
 
         if (vozesDisponiveis.isEmpty()) {
@@ -198,8 +212,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         val nomesVozes = vozesDisponiveis.mapIndexed { index, voz ->
             val regiao = voz.locale.country.takeIf { it.isNotBlank() }?.let { "-$it" }.orEmpty()
-            val rede = if (voz.isNetworkConnectionRequired) " (online)" else ""
-            "Voz ${index + 1}: ${voz.locale.language}$regiao$rede"
+            val modo = if (voz.isNetworkConnectionRequired) "online" else "local"
+            "Voz ${index + 1}: ${voz.locale.language}$regiao ($modo)"
         }
 
         val adapter = ArrayAdapter(
@@ -211,14 +225,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         spinnerVoz.adapter = adapter
 
-        val indiceInicial = vozesDisponiveis.indexOfFirst { voz ->
-            !voz.isNetworkConnectionRequired &&
-                voz.locale.country.equals("BR", ignoreCase = true)
-        }.takeIf { it >= 0 } ?: 0
-
+        val indiceInicial = 0
         spinnerVoz.setSelection(indiceInicial)
         vozSelecionada = vozesDisponiveis.getOrNull(indiceInicial)
-        vozSelecionada?.let { tts.voice = it }
+        vozSelecionada?.let { aplicarVozAtual(it) }
     }
 
     private fun reconhecerTextoDaImagem(uri: Uri) {
