@@ -3,11 +3,15 @@ package com.exemplo.testevoz
 import android.net.Uri
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,8 +31,13 @@ import java.util.Locale
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var tts: TextToSpeech
+    private lateinit var spinnerVoz: Spinner
     private var isTtsReady = false
     private var volumeFala = 1.0f
+    private var velocidadeFala = 1.0f
+    private var tomFala = 1.0f
+    private var vozesDisponiveis: List<Voice> = emptyList()
+    private var vozSelecionada: Voice? = null
 
     private lateinit var edtTexto: EditText
     private lateinit var imgPreview: ImageView
@@ -58,26 +67,61 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         edtTexto = findViewById(R.id.edtTexto)
         imgPreview = findViewById(R.id.imgPreview)
         cardImagem = findViewById(R.id.cardImagem)
+        spinnerVoz = findViewById(R.id.spinnerVoz)
 
         val btnFalar = findViewById<Button>(R.id.btnFalar)
         val btnLerImagem = findViewById<Button>(R.id.btnLerImagem)
         val btnLimpar = findViewById<Button>(R.id.btnLimpar)
 
+        val txtTomLabel = findViewById<TextView>(R.id.txtTomLabel)
+        val seekTom = findViewById<SeekBar>(R.id.seekTom)
         val txtVelocidadeLabel = findViewById<TextView>(R.id.txtVelocidadeLabel)
         val seekVelocidade = findViewById<SeekBar>(R.id.seekVelocidade)
         val txtVolumeLabel = findViewById<TextView>(R.id.txtVolumeLabel)
         val seekVolume = findViewById<SeekBar>(R.id.seekVolume)
 
+        spinnerVoz.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                vozSelecionada = vozesDisponiveis.getOrNull(position)
+                vozSelecionada?.let { voz ->
+                    if (isTtsReady) {
+                        tts.voice = voz
+                    }
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        seekTom.max = 150
+        seekTom.progress = 100
+        tomFala = 1.0f
+
+        seekTom.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                tomFala = (progress.coerceAtLeast(50)) / 100f
+                txtTomLabel.text =
+                    String.format(Locale.getDefault(), "Tom da voz: %.1fx", tomFala)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
         seekVelocidade.max = 200
         seekVelocidade.progress = 100
-        tts.setSpeechRate(1.0f)
+        velocidadeFala = 1.0f
 
         seekVelocidade.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val velocidade = (progress.coerceAtLeast(50)) / 100f
-                tts.setSpeechRate(velocidade)
+                velocidadeFala = (progress.coerceAtLeast(50)) / 100f
                 txtVelocidadeLabel.text =
-                    String.format(Locale.getDefault(), "Velocidade da fala: %.1fx", velocidade)
+                    String.format(Locale.getDefault(), "Velocidade da fala: %.1fx", velocidadeFala)
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -105,6 +149,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } else if (!isTtsReady) {
                 Toast.makeText(this, "O motor de voz ainda está a iniciar...", Toast.LENGTH_SHORT).show()
             } else {
+                vozSelecionada?.let { tts.voice = it }
+                tts.setPitch(tomFala)
+                tts.setSpeechRate(velocidadeFala)
                 val params = Bundle().apply {
                     putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volumeFala)
                 }
@@ -124,6 +171,54 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             cardImagem.visibility = View.GONE
             imgPreview.setImageURI(null)
         }
+    }
+
+    private fun configurarVozesDisponiveis() {
+        val todasVozes = tts.voices?.toList().orEmpty()
+        val vozesPt = todasVozes.filter { voz ->
+            voz.locale.language.equals("pt", ignoreCase = true)
+        }
+
+        vozesDisponiveis = if (vozesPt.isNotEmpty()) {
+            vozesPt.sortedBy { it.name }
+        } else {
+            todasVozes.sortedBy { it.name }
+        }
+
+        if (vozesDisponiveis.isEmpty()) {
+            spinnerVoz.adapter = ArrayAdapter(
+                this,
+                android.R.layout.simple_spinner_item,
+                listOf("Voz padrão do sistema")
+            ).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            return
+        }
+
+        val nomesVozes = vozesDisponiveis.mapIndexed { index, voz ->
+            val regiao = voz.locale.country.takeIf { it.isNotBlank() }?.let { "-$it" }.orEmpty()
+            val rede = if (voz.isNetworkConnectionRequired) " (online)" else ""
+            "Voz ${index + 1}: ${voz.locale.language}$regiao$rede"
+        }
+
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            nomesVozes
+        ).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        spinnerVoz.adapter = adapter
+
+        val indiceInicial = vozesDisponiveis.indexOfFirst { voz ->
+            !voz.isNetworkConnectionRequired &&
+                voz.locale.country.equals("BR", ignoreCase = true)
+        }.takeIf { it >= 0 } ?: 0
+
+        spinnerVoz.setSelection(indiceInicial)
+        vozSelecionada = vozesDisponiveis.getOrNull(indiceInicial)
+        vozSelecionada?.let { tts.voice = it }
     }
 
     private fun reconhecerTextoDaImagem(uri: Uri) {
@@ -164,7 +259,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun traduzirParaPortugues(textoOriginal: String) {
         Toast.makeText(this, "A traduzir online...", Toast.LENGTH_SHORT).show()
 
-        // Divide em blocos curtos caso a imagem tenha muito texto
         val blocos = dividirEmBlocos(textoOriginal, 400)
 
         Thread {
@@ -270,6 +364,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 tts.language = Locale.getDefault()
                 isTtsReady = true
             }
+            configurarVozesDisponiveis()
         }
     }
 
