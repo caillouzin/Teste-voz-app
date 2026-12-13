@@ -125,5 +125,43 @@
                 app:strokeColor="#FEB2B2" />
         </LinearLayout>
 
+        <!-- Controle de Velocidade da Fala -->
+        <TextView
+            android:id="@+id/txtVelocidadeLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Velocidade da fala: 1.0x"
+            android:textColor="#2D3748"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <SeekBar
+            android:id="@+id/seekVelocidade"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:max="200"
+            android:progress="100" />
+
+        <!-- Controle de Volume da Fala -->
+        <TextView
+            android:id="@+id/txtVolumeLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Volume da fala: 100%"
+            android:textColor="#2D3748"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <SeekBar
+            android:id="@+id/seekVolume"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:progress="100" />
+
     </LinearLayout>
 </ScrollView>
