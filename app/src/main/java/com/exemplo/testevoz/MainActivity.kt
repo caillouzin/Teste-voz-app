@@ -11,6 +11,11 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.card.MaterialCardView
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
+import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -26,6 +31,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private val reconhecedorTexto by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
+
+    private val tradutorEnPt: Translator by lazy {
+        val options = TranslatorOptions.Builder()
+            .setSourceLanguage(TranslateLanguage.ENGLISH)
+            .setTargetLanguage(TranslateLanguage.PORTUGUESE)
+            .build()
+        Translation.getClient(options)
     }
 
     private val selecionarImagemLauncher =
@@ -92,8 +105,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
-                        edtTexto.setText(textoExtraido)
-                        Toast.makeText(this, "Texto extraído com sucesso!", Toast.LENGTH_SHORT).show()
+                        traduzirParaPortugues(textoExtraido)
                     }
                 }
                 .addOnFailureListener { erro ->
@@ -112,6 +124,37 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun traduzirParaPortugues(textoOriginal: String) {
+        Toast.makeText(this, "A preparar tradução...", Toast.LENGTH_SHORT).show()
+        val condicoes = DownloadConditions.Builder()
+            .build()
+
+        tradutorEnPt.downloadModelIfNeeded(condicoes)
+            .addOnSuccessListener {
+                tradutorEnPt.translate(textoOriginal)
+                    .addOnSuccessListener { textoTraduzido ->
+                        edtTexto.setText(textoTraduzido)
+                        Toast.makeText(this, "Texto traduzido!", Toast.LENGTH_SHORT).show()
+                    }
+                    .addOnFailureListener { erro ->
+                        edtTexto.setText(textoOriginal)
+                        Toast.makeText(
+                            this,
+                            "Falha ao traduzir, a mostrar original: ${erro.localizedMessage ?: "erro"}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+            }
+            .addOnFailureListener { erro ->
+                edtTexto.setText(textoOriginal)
+                Toast.makeText(
+                    this,
+                    "Sem modelo de tradução: ${erro.localizedMessage ?: "erro"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts.setLanguage(Locale("pt", "BR"))
@@ -126,6 +169,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         reconhecedorTexto.close()
+        tradutorEnPt.close()
         if (::tts.isInitialized) {
             tts.stop()
             tts.shutdown()
