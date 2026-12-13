@@ -31,7 +31,7 @@
             android:textColor="#4B5563"
             android:textSize="14sp" />
 
-        <!-- Cartão de captura e pré-visualização -->
+        <!-- Cartão de captura, câmara ao vivo e pré-visualização -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -51,7 +51,7 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardImagem"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="260dp"
                     android:layout_marginBottom="12dp"
                     android:visibility="gone"
                     app:cardCornerRadius="12dp"
@@ -59,12 +59,25 @@
                     app:strokeColor="#D1D5DB"
                     app:strokeWidth="1dp">
 
-                    <ImageView
-                        android:id="@+id/imgPreview"
+                    <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="190dp"
-                        android:contentDescription="Pré-visualização da imagem"
-                        android:scaleType="centerCrop" />
+                        android:layout_height="match_parent">
+
+                        <androidx.camera.view.PreviewView
+                            android:id="@+id/previewCamera"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:visibility="gone" />
+
+                        <ImageView
+                            android:id="@+id/imgPreview"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="Pré-visualização da imagem"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
+
+                    </FrameLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
