@@ -1,17 +1,36 @@
 package com.exemplo.testevoz
 
+import android.net.Uri
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var tts: TextToSpeech
     private var isTtsReady = false
+    private lateinit var edtTexto: EditText
+
+    private val reconhecedorTexto by lazy {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
+
+    private val selecionarImagemLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+            if (uri != null) {
+                reconhecerTextoDaImagem(uri)
+            } else {
+                Toast.makeText(this, "Nenhuma imagem selecionada", Toast.LENGTH_SHORT).show()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -19,8 +38,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         tts = TextToSpeech(this, this)
 
-        val edtTexto = findViewById<EditText>(R.id.edtTexto)
+        edtTexto = findViewById(R.id.edtTexto)
         val btnFalar = findViewById<Button>(R.id.btnFalar)
+        val btnLerImagem = findViewById<Button>(R.id.btnLerImagem)
 
         btnFalar.setOnClickListener {
             val texto = edtTexto.text.toString().trim()
@@ -31,6 +51,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } else {
                 tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "fala_id")
             }
+        }
+
+        btnLerImagem.setOnClickListener {
+            selecionarImagemLauncher.launch("image/*")
+        }
+    }
+
+    private fun reconhecerTextoDaImagem(uri: Uri) {
+        try {
+            val imagem = InputImage.fromFilePath(this, uri)
+            Toast.makeText(this, "A ler texto da imagem...", Toast.LENGTH_SHORT).show()
+
+            reconhecedorTexto.process(imagem)
+                .addOnSuccessListener { visionText ->
+                    val textoExtraido = visionText.text.trim()
+                    if (textoExtraido.isEmpty()) {
+                        Toast.makeText(
+                            this,
+                            "Nenhum texto encontrado na imagem",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        edtTexto.setText(textoExtraido)
+                        Toast.makeText(this, "Texto extraído com sucesso!", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .addOnFailureListener { erro ->
+                    Toast.makeText(
+                        this,
+                        "Erro ao ler imagem: ${erro.localizedMessage ?: "falha no OCR"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Não foi possível abrir a imagem: ${e.localizedMessage ?: "erro"}",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -47,6 +106,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        reconhecedorTexto.close()
         if (::tts.isInitialized) {
             tts.stop()
             tts.shutdown()
