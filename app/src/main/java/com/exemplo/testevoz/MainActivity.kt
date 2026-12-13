@@ -18,6 +18,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.google.android.material.card.MaterialCardView
@@ -45,9 +49,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var vozSelecionada: Voice? = null
 
     private lateinit var edtTexto: EditText
+    private lateinit var previewCamera: PreviewView
     private lateinit var imgPreview: ImageView
     private lateinit var cardImagem: MaterialCardView
     private var fotoCameraUri: Uri? = null
+    private var cameraAtivaNoQuadrado = false
 
     private val reconhecedorTexto by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -56,8 +62,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val selecionarImagemLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
             if (uri != null) {
-                imgPreview.setImageURI(uri)
-                cardImagem.visibility = View.VISIBLE
+                cameraAtivaNoQuadrado = false
+                previewCamera.visibility = View.GONE
+                exibirImagemEmQuadrado(uri)
                 reconhecerTextoDaImagem(uri)
             } else {
                 Toast.makeText(this, "Nenhuma imagem selecionada", Toast.LENGTH_SHORT).show()
@@ -68,9 +75,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         registerForActivityResult(ActivityResultContracts.TakePicture()) { tirouFoto: Boolean ->
             val uri = fotoCameraUri
             if (tirouFoto && uri != null) {
-                imgPreview.setImageURI(null)
-                imgPreview.setImageURI(uri)
-                cardImagem.visibility = View.VISIBLE
+                cameraAtivaNoQuadrado = false
+                previewCamera.visibility = View.GONE
+                exibirImagemEmQuadrado(uri)
                 reconhecerTextoDaImagem(uri)
             } else {
                 Toast.makeText(this, "Foto cancelada ou não capturada", Toast.LENGTH_SHORT).show()
@@ -80,7 +87,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val pedirPermissaoCameraLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { concedida: Boolean ->
             if (concedida) {
-                abrirCamera()
+                iniciarCameraNoQuadrado()
             } else {
                 Toast.makeText(
                     this,
@@ -97,6 +104,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
 
         edtTexto = findViewById(R.id.edtTexto)
+        previewCamera = findViewById(R.id.previewCamera)
         imgPreview = findViewById(R.id.imgPreview)
         cardImagem = findViewById(R.id.cardImagem)
         spinnerVoz = findViewById(R.id.spinnerVoz)
@@ -192,7 +200,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         btnTirarFoto.setOnClickListener {
-            verificarPermissaoEAbrirCamera()
+            if (!cameraAtivaNoQuadrado) {
+                verificarPermissaoEAbrirCameraNoQuadrado()
+            } else {
+                abrirCamera()
+            }
         }
 
         btnLerImagem.setOnClickListener {
@@ -203,23 +215,52 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (::tts.isInitialized) {
                 tts.stop()
             }
+            cameraAtivaNoQuadrado = false
             edtTexto.setText("")
-            cardImagem.visibility = View.GONE
+            previewCamera.visibility = View.GONE
+            imgPreview.visibility = View.GONE
             imgPreview.setImageURI(null)
+            cardImagem.visibility = View.GONE
         }
     }
 
-    private fun verificarPermissaoEAbrirCamera() {
+    private fun verificarPermissaoEAbrirCameraNoQuadrado() {
         val temPermissao = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.CAMERA
         ) == PackageManager.PERMISSION_GRANTED
 
         if (temPermissao) {
-            abrirCamera()
+            iniciarCameraNoQuadrado()
         } else {
             pedirPermissaoCameraLauncher.launch(Manifest.permission.CAMERA)
         }
+    }
+
+    private fun iniciarCameraNoQuadrado() {
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
+        cameraProviderFuture.addListener({
+            try {
+                val cameraProvider = cameraProviderFuture.get()
+                val preview = Preview.Builder().build().also {
+                    it.setSurfaceProvider(previewCamera.surfaceProvider)
+                }
+                val seletorCamera = CameraSelector.DEFAULT_BACK_CAMERA
+                cameraProvider.unbindAll()
+                cameraProvider.bindToLifecycle(this, seletorCamera, preview)
+
+                cameraAtivaNoQuadrado = true
+                cardImagem.visibility = View.VISIBLE
+                imgPreview.visibility = View.GONE
+                previewCamera.visibility = View.VISIBLE
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "Erro ao iniciar câmera no quadrado: ${e.localizedMessage ?: "falha"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }, ContextCompat.getMainExecutor(this))
     }
 
     private fun abrirCamera() {
@@ -241,6 +282,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 "Erro ao abrir a câmera: ${e.localizedMessage ?: "falha"}",
                 Toast.LENGTH_LONG
             ).show()
+        }
+    }
+
+    private fun exibirImagemEmQuadrado(uri: Uri) {
+        cardImagem.visibility = View.VISIBLE
+        imgPreview.visibility = View.VISIBLE
+        imgPreview.post {
+            val lado = imgPreview.width
+            if (lado > 0) {
+                val params = imgPreview.layoutParams
+                params.height = lado
+                imgPreview.layoutParams = params
+            }
+            imgPreview.setImageDrawable(null)
+            imgPreview.setImageURI(uri)
+            imgPreview.invalidate()
         }
     }
 
