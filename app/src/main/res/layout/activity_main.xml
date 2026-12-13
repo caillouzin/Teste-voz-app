@@ -1,34 +1,129 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:gravity="center"
-    android:orientation="vertical"
-    android:padding="24dp">
+    android:background="#F5F7FA"
+    android:fillViewport="true">
 
-    <EditText
-        android:id="@+id/edtTexto"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Digite algo para o app falar..."
-        android:inputType="textCapSentences"
-        android:padding="14dp"
-        android:text="Teste de voz funcionando no meu primeiro app!" />
+        android:orientation="vertical"
+        android:padding="20dp">
 
-    <Button
-        android:id="@+id/btnFalar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:padding="14dp"
-        android:text="Falar texto" />
+        <!-- Título do App -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Leitor de Texto e Voz"
+            android:textColor="#1A202C"
+            android:textSize="24sp"
+            android:textStyle="bold" />
 
-    <Button
-        android:id="@+id/btnLerImagem"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:padding="14dp"
-        android:text="Ler imagem (OCR)" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="16dp"
+            android:text="Extraia texto de imagens ou digite para ouvir"
+            android:textColor="#718096"
+            android:textSize="14sp" />
 
-</LinearLayout>
+        <!-- Cartão de Miniatura da Imagem (aparece ao escolher uma foto) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardImagem"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:visibility="gone"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="2dp"
+            app:strokeColor="#E2E8F0"
+            app:strokeWidth="1dp">
+
+            <ImageView
+                android:id="@+id/imgPreview"
+                android:layout_width="match_parent"
+                android:layout_height="180dp"
+                android:background="#EDF2F7"
+                android:contentDescription="Pré-visualização da imagem"
+                android:scaleType="centerCrop" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Botão de Escolher Imagem -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLerImagem"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:text="Escolher Imagem (OCR)"
+            android:textAllCaps="false"
+            android:textSize="16sp"
+            app:backgroundTint="#2B6CB0"
+            app:cornerRadius="12dp"
+            app:icon="@android:drawable/ic_menu_gallery"
+            app:iconGravity="textStart" />
+
+        <!-- Caixa de Texto Melhorada -->
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:hint="Texto reconhecido ou digitado"
+            app:boxBackgroundColor="#FFFFFF"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/edtTexto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="top|start"
+                android:inputType="textMultiLine|textCapSentences"
+                android:minLines="6"
+                android:text="Teste de voz funcionando no meu primeiro app!"
+                android:textColor="#2D3748"
+                android:textSize="16sp" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Linha com Botões de Ação (Falar e Limpar) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFalar"
+                android:layout_width="0dp"
+                android:layout_height="54dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="2"
+                android:text="Falar Texto"
+                android:textAllCaps="false"
+                android:textSize="16sp"
+                app:backgroundTint="#2F855A"
+                app:cornerRadius="12dp"
+                app:icon="@android:drawable/ic_btn_speak_now"
+                app:iconGravity="textStart" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnLimpar"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="54dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Limpar"
+                android:textAllCaps="false"
+                android:textColor="#E53E3E"
+                android:textSize="15sp"
+                app:cornerRadius="12dp"
+                app:strokeColor="#FEB2B2" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>
