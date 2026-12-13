@@ -19,6 +19,8 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -54,6 +56,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var cardImagem: MaterialCardView
     private var fotoCameraUri: Uri? = null
     private var cameraAtivaNoQuadrado = false
+    private var imageCapture: ImageCapture? = null
 
     private val reconhecedorTexto by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -68,19 +71,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 reconhecerTextoDaImagem(uri)
             } else {
                 Toast.makeText(this, "Nenhuma imagem selecionada", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-    private val tirarFotoLauncher =
-        registerForActivityResult(ActivityResultContracts.TakePicture()) { tirouFoto: Boolean ->
-            val uri = fotoCameraUri
-            if (tirouFoto && uri != null) {
-                cameraAtivaNoQuadrado = false
-                previewCamera.visibility = View.GONE
-                exibirImagemEmQuadrado(uri)
-                reconhecerTextoDaImagem(uri)
-            } else {
-                Toast.makeText(this, "Foto cancelada ou não capturada", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -203,7 +193,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (!cameraAtivaNoQuadrado) {
                 verificarPermissaoEAbrirCameraNoQuadrado()
             } else {
-                abrirCamera()
+                capturarFotoDoQuadrado()
             }
         }
 
@@ -215,7 +205,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (::tts.isInitialized) {
                 tts.stop()
             }
+            try {
+                ProcessCameraProvider.getInstance(this).get().unbindAll()
+            } catch (_: Exception) {
+            }
             cameraAtivaNoQuadrado = false
+            imageCapture = null
             edtTexto.setText("")
             previewCamera.visibility = View.GONE
             imgPreview.visibility = View.GONE
@@ -245,15 +240,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val preview = Preview.Builder().build().also {
                     it.setSurfaceProvider(previewCamera.surfaceProvider)
                 }
+                imageCapture = ImageCapture.Builder().build()
+
                 val seletorCamera = CameraSelector.DEFAULT_BACK_CAMERA
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(this, seletorCamera, preview)
+                cameraProvider.bindToLifecycle(this, seletorCamera, preview, imageCapture)
 
                 cameraAtivaNoQuadrado = true
                 cardImagem.visibility = View.VISIBLE
                 imgPreview.visibility = View.GONE
                 previewCamera.visibility = View.VISIBLE
             } catch (e: Exception) {
+                cameraAtivaNoQuadrado = false
                 Toast.makeText(
                     this,
                     "Erro ao iniciar câmera no quadrado: ${e.localizedMessage ?: "falha"}",
@@ -263,7 +261,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    private fun abrirCamera() {
+    private fun capturarFotoDoQuadrado() {
+        val capture = imageCapture ?: run {
+            Toast.makeText(this, "Câmera ainda não está pronta", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         try {
             val pastaImagens = File(cacheDir, "images").apply {
                 if (!exists()) mkdirs()
@@ -275,11 +278,31 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 ficheiroFoto
             )
             fotoCameraUri = uri
-            tirarFotoLauncher.launch(uri)
+
+            val opcoesSaida = ImageCapture.OutputFileOptions.Builder(ficheiroFoto).build()
+
+            capture.takePicture(
+                opcoesSaida,
+                ContextCompat.getMainExecutor(this),
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                        reconhecerTextoDaImagem(uri)
+                        iniciarCameraNoQuadrado()
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Erro ao capturar foto: ${exception.localizedMessage ?: "falha"}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            )
         } catch (e: Exception) {
             Toast.makeText(
                 this,
-                "Erro ao abrir a câmera: ${e.localizedMessage ?: "falha"}",
+                "Erro ao preparar captura: ${e.localizedMessage ?: "falha"}",
                 Toast.LENGTH_LONG
             ).show()
         }
