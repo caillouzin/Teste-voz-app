@@ -45,12 +45,29 @@
 
         </com.google.android.material.card.MaterialCardView>
 
-        <Button
-            android:id="@+id/btnLerImagem"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Escolher Imagem (OCR)" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnTirarFoto"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="Tirar Foto" />
+
+            <Button
+                android:id="@+id/btnLerImagem"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="Escolher Imagem (OCR)" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/txtLabelTexto"
