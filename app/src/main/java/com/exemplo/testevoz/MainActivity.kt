@@ -131,6 +131,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .build()
 
         tradutorEnPt.downloadModelIfNeeded(condicoes)
+            .addOnCompleteListener { task ->
+                if (!task.isSuccessful) {
+                    val detalhe = task.exception?.localizedMessage
+                        ?: task.exception?.message
+                        ?: if (task.isCanceled) "download cancelado" else "sem conclusão"
+                    Toast.makeText(
+                        this,
+                        "Falha no modelo: $detalhe",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
             .addOnSuccessListener {
                 tradutorEnPt.translate(textoOriginal)
                     .addOnSuccessListener { textoTraduzido ->
