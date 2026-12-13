@@ -3,11 +3,14 @@ package com.exemplo.testevoz
 import android.net.Uri
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.card.MaterialCardView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -18,6 +21,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tts: TextToSpeech
     private var isTtsReady = false
     private lateinit var edtTexto: EditText
+    private lateinit var imgPreview: ImageView
+    private lateinit var cardImagem: MaterialCardView
 
     private val reconhecedorTexto by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -26,6 +31,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val selecionarImagemLauncher =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
             if (uri != null) {
+                imgPreview.setImageURI(uri)
+                cardImagem.visibility = View.VISIBLE
                 reconhecerTextoDaImagem(uri)
             } else {
                 Toast.makeText(this, "Nenhuma imagem selecionada", Toast.LENGTH_SHORT).show()
@@ -39,8 +46,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
 
         edtTexto = findViewById(R.id.edtTexto)
+        imgPreview = findViewById(R.id.imgPreview)
+        cardImagem = findViewById(R.id.cardImagem)
         val btnFalar = findViewById<Button>(R.id.btnFalar)
         val btnLerImagem = findViewById<Button>(R.id.btnLerImagem)
+        val btnLimpar = findViewById<Button>(R.id.btnLimpar)
 
         btnFalar.setOnClickListener {
             val texto = edtTexto.text.toString().trim()
@@ -55,6 +65,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         btnLerImagem.setOnClickListener {
             selecionarImagemLauncher.launch("image/*")
+        }
+
+        btnLimpar.setOnClickListener {
+            if (::tts.isInitialized) {
+                tts.stop()
+            }
+            edtTexto.setText("")
+            cardImagem.visibility = View.GONE
+            imgPreview.setImageURI(null)
         }
     }
 
