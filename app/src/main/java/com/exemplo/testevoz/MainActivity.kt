@@ -7,38 +7,35 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.card.MaterialCardView
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.Translation
-import com.google.mlkit.nl.translate.Translator
-import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var tts: TextToSpeech
     private var isTtsReady = false
+    private var volumeFala = 1.0f
+
     private lateinit var edtTexto: EditText
     private lateinit var imgPreview: ImageView
     private lateinit var cardImagem: MaterialCardView
 
     private val reconhecedorTexto by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    }
-
-    private val tradutorEnPt: Translator by lazy {
-        val options = TranslatorOptions.Builder()
-            .setSourceLanguage(TranslateLanguage.ENGLISH)
-            .setTargetLanguage(TranslateLanguage.PORTUGUESE)
-            .build()
-        Translation.getClient(options)
     }
 
     private val selecionarImagemLauncher =
@@ -61,9 +58,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         edtTexto = findViewById(R.id.edtTexto)
         imgPreview = findViewById(R.id.imgPreview)
         cardImagem = findViewById(R.id.cardImagem)
+
         val btnFalar = findViewById<Button>(R.id.btnFalar)
         val btnLerImagem = findViewById<Button>(R.id.btnLerImagem)
         val btnLimpar = findViewById<Button>(R.id.btnLimpar)
+
+        val txtVelocidadeLabel = findViewById<TextView>(R.id.txtVelocidadeLabel)
+        val seekVelocidade = findViewById<SeekBar>(R.id.seekVelocidade)
+        val txtVolumeLabel = findViewById<TextView>(R.id.txtVolumeLabel)
+        val seekVolume = findViewById<SeekBar>(R.id.seekVolume)
+
+        seekVelocidade.max = 200
+        seekVelocidade.progress = 100
+        tts.setSpeechRate(1.0f)
+
+        seekVelocidade.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val velocidade = (progress.coerceAtLeast(50)) / 100f
+                tts.setSpeechRate(velocidade)
+                txtVelocidadeLabel.text =
+                    String.format(Locale.getDefault(), "Velocidade da fala: %.1fx", velocidade)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        seekVolume.max = 100
+        seekVolume.progress = 100
+        volumeFala = 1.0f
+
+        seekVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                volumeFala = progress / 100f
+                txtVolumeLabel.text = "Volume da fala: $progress%"
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
 
         btnFalar.setOnClickListener {
             val texto = edtTexto.text.toString().trim()
@@ -72,7 +105,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } else if (!isTtsReady) {
                 Toast.makeText(this, "O motor de voz ainda está a iniciar...", Toast.LENGTH_SHORT).show()
             } else {
-                tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "fala_id")
+                val params = Bundle().apply {
+                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volumeFala)
+                }
+                tts.speak(texto, TextToSpeech.QUEUE_FLUSH, params, "fala_id")
             }
         }
 
@@ -126,44 +162,103 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun traduzirParaPortugues(textoOriginal: String) {
-        Toast.makeText(this, "A baixar/preparar tradutor...", Toast.LENGTH_SHORT).show()
-        val condicoes = DownloadConditions.Builder()
-            .build()
+        Toast.makeText(this, "A traduzir online...", Toast.LENGTH_SHORT).show()
 
-        tradutorEnPt.downloadModelIfNeeded(condicoes)
-            .addOnCompleteListener { task ->
-                if (!task.isSuccessful) {
-                    val detalhe = task.exception?.localizedMessage
-                        ?: task.exception?.message
-                        ?: if (task.isCanceled) "download cancelado" else "sem conclusão"
+        // Divide em blocos curtos caso a imagem tenha muito texto
+        val blocos = dividirEmBlocos(textoOriginal, 400)
+
+        Thread {
+            try {
+                val traducaoCompleta = StringBuilder()
+
+                for (bloco in blocos) {
+                    val textoCodificado = URLEncoder.encode(bloco, "UTF-8")
+                    val url = URL("https://api.mymemory.translated.net/get?q=$textoCodificado&langpair=en|pt")
+                    val conexao = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                    }
+
+                    try {
+                        val codigo = conexao.responseCode
+                        if (codigo !in 200..299) {
+                            throw Exception("HTTP $codigo")
+                        }
+
+                        val resposta = BufferedReader(InputStreamReader(conexao.inputStream)).use { reader ->
+                            reader.readText()
+                        }
+
+                        val json = JSONObject(resposta)
+                        val responseData = json.optJSONObject("responseData")
+                        val traduzido = responseData?.optString("translatedText", "")?.trim().orEmpty()
+
+                        if (traduzido.isEmpty()) {
+                            throw Exception("Resposta vazia da API")
+                        }
+
+                        if (traducaoCompleta.isNotEmpty()) {
+                            traducaoCompleta.append("\n")
+                        }
+                        traducaoCompleta.append(traduzido)
+                    } finally {
+                        conexao.disconnect()
+                    }
+                }
+
+                val resultadoFinal = traducaoCompleta.toString()
+                runOnUiThread {
+                    edtTexto.setText(resultadoFinal)
+                    Toast.makeText(this, "Texto traduzido!", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
                     Toast.makeText(
                         this,
-                        "Falha no modelo: $detalhe",
+                        "Erro na tradução online: ${e.localizedMessage ?: "sem ligação"}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
             }
-            .addOnSuccessListener {
-                tradutorEnPt.translate(textoOriginal)
-                    .addOnSuccessListener { textoTraduzido ->
-                        edtTexto.setText(textoTraduzido)
-                        Toast.makeText(this, "Texto traduzido!", Toast.LENGTH_SHORT).show()
+        }.start()
+    }
+
+    private fun dividirEmBlocos(texto: String, limiteChars: Int): List<String> {
+        if (texto.length <= limiteChars) return listOf(texto)
+
+        val linhas = texto.split("\n")
+        val blocos = mutableListOf<String>()
+        val atual = StringBuilder()
+
+        for (linha in linhas) {
+            val candidato = if (atual.isEmpty()) linha else "${atual}\n$linha"
+            if (candidato.length <= limiteChars) {
+                atual.clear()
+                atual.append(candidato)
+            } else {
+                if (atual.isNotEmpty()) {
+                    blocos.add(atual.toString())
+                    atual.clear()
+                }
+                if (linha.length <= limiteChars) {
+                    atual.append(linha)
+                } else {
+                    var inicio = 0
+                    while (inicio < linha.length) {
+                        val fim = (inicio + limiteChars).coerceAtMost(linha.length)
+                        blocos.add(linha.substring(inicio, fim))
+                        inicio = fim
                     }
-                    .addOnFailureListener { erro ->
-                        Toast.makeText(
-                            this,
-                            "Erro na tradução: ${erro.localizedMessage ?: "falha"}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+                }
             }
-            .addOnFailureListener { erro ->
-                Toast.makeText(
-                    this,
-                    "Erro no modelo de idioma: ${erro.localizedMessage ?: "sem download"}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+        }
+
+        if (atual.isNotEmpty()) {
+            blocos.add(atual.toString())
+        }
+
+        return blocos
     }
 
     override fun onInit(status: Int) {
@@ -180,7 +275,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         reconhecedorTexto.close()
-        tradutorEnPt.close()
         if (::tts.isInitialized) {
             tts.stop()
             tts.shutdown()
