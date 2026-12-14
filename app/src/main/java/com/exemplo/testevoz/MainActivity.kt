@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.view.View
@@ -14,6 +16,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +61,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var cameraAtivaNoQuadrado = false
     private var imageCapture: ImageCapture? = null
 
+    private val handlerAuto = Handler(Looper.getMainLooper())
+    private var modoAutoAtivo = false
+    private var intervaloAutoMs = 5000L
+    private val opcoesIntervaloSegundos = listOf(3, 5, 8, 10, 15)
+
+    private val opcoesRepeticoes = listOf(1, 2, 3)
+    private var repeticoesTexto = 1
+    private var ultimoTextoFalado: String? = null
+
+    private val runnableProximaCaptura = Runnable {
+        if (modoAutoAtivo && !isFinishing && !isDestroyed) {
+            if (cameraAtivaNoQuadrado) {
+                capturarFotoDoQuadrado()
+            } else {
+                verificarPermissaoEAbrirCameraNoQuadrado()
+            }
+        }
+    }
+
     private val reconhecedorTexto by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
@@ -78,7 +100,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { concedida: Boolean ->
             if (concedida) {
                 iniciarCameraNoQuadrado()
+                if (modoAutoAtivo) {
+                    agendarProximaCaptura()
+                }
             } else {
+                modoAutoAtivo = false
                 Toast.makeText(
                     this,
                     "Permissão de câmera negada para tirar fotos",
@@ -103,6 +129,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val btnTirarFoto = findViewById<Button>(R.id.btnTirarFoto)
         val btnLerImagem = findViewById<Button>(R.id.btnLerImagem)
         val btnLimpar = findViewById<Button>(R.id.btnLimpar)
+        val switchModoAuto = findViewById<Switch>(R.id.switchModoAuto)
+        val spinnerIntervalo = findViewById<Spinner>(R.id.spinnerIntervalo)
+        val spinnerRepeticoes = findViewById<Spinner>(R.id.spinnerRepeticoes)
 
         val txtTomLabel = findViewById<TextView>(R.id.txtTomLabel)
         val seekTom = findViewById<SeekBar>(R.id.seekTom)
@@ -110,6 +139,76 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val seekVelocidade = findViewById<SeekBar>(R.id.seekVelocidade)
         val txtVolumeLabel = findViewById<TextView>(R.id.txtVolumeLabel)
         val seekVolume = findViewById<SeekBar>(R.id.seekVolume)
+
+        val labelsIntervalo = opcoesIntervaloSegundos.map { "$it segundos" }
+        spinnerIntervalo.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            labelsIntervalo
+        ).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        spinnerIntervalo.setSelection(1)
+
+        spinnerIntervalo.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                val segundos = opcoesIntervaloSegundos.getOrNull(position) ?: 5
+                intervaloAutoMs = segundos * 1000L
+                if (modoAutoAtivo) {
+                    agendarProximaCaptura()
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        val labelsRepeticoes = opcoesRepeticoes.map { qtd ->
+            if (qtd == 1) "1 vez" else "$qtd vezes"
+        }
+        spinnerRepeticoes.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            labelsRepeticoes
+        ).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        spinnerRepeticoes.setSelection(0)
+
+        spinnerRepeticoes.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                repeticoesTexto = opcoesRepeticoes.getOrNull(position) ?: 1
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        switchModoAuto.setOnCheckedChangeListener { _, isChecked ->
+            modoAutoAtivo = isChecked
+            if (isChecked) {
+                if (!cameraAtivaNoQuadrado) {
+                    verificarPermissaoEAbrirCameraNoQuadrado()
+                } else {
+                    capturarFotoDoQuadrado()
+                }
+                Toast.makeText(this, "Modo automático ativado", Toast.LENGTH_SHORT).show()
+            } else {
+                cancelarAgendamentoAuto()
+                if (::tts.isInitialized) {
+                    tts.stop()
+                }
+                Toast.makeText(this, "Modo automático desligado", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         spinnerVoz.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(
@@ -179,13 +278,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } else if (!isTtsReady) {
                 Toast.makeText(this, "O motor de voz ainda está a iniciar...", Toast.LENGTH_SHORT).show()
             } else {
-                vozSelecionada?.let { aplicarVozAtual(it) }
-                tts.setPitch(tomFala)
-                tts.setSpeechRate(velocidadeFala)
-                val params = Bundle().apply {
-                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volumeFala)
-                }
-                tts.speak(texto, TextToSpeech.QUEUE_FLUSH, params, "fala_id")
+                falarTextoAtual(texto, forcarRepeticao = true)
             }
         }
 
@@ -202,6 +295,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         btnLimpar.setOnClickListener {
+            cancelarAgendamentoAuto()
+            modoAutoAtivo = false
+            switchModoAuto.isChecked = false
+            ultimoTextoFalado = null
             if (::tts.isInitialized) {
                 tts.stop()
             }
@@ -216,6 +313,38 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             imgPreview.visibility = View.GONE
             imgPreview.setImageURI(null)
             cardImagem.visibility = View.GONE
+        }
+    }
+
+    private fun agendarProximaCaptura() {
+        handlerAuto.removeCallbacks(runnableProximaCaptura)
+        if (modoAutoAtivo && !isFinishing && !isDestroyed) {
+            handlerAuto.postDelayed(runnableProximaCaptura, intervaloAutoMs)
+        }
+    }
+
+    private fun cancelarAgendamentoAuto() {
+        handlerAuto.removeCallbacks(runnableProximaCaptura)
+    }
+
+    private fun falarTextoAtual(texto: String, forcarRepeticao: Boolean = false) {
+        if (texto.isBlank() || !isTtsReady) return
+        if (!forcarRepeticao && texto == ultimoTextoFalado) {
+            return
+        }
+
+        ultimoTextoFalado = texto
+        vozSelecionada?.let { aplicarVozAtual(it) }
+        tts.setPitch(tomFala)
+        tts.setSpeechRate(velocidadeFala)
+        val params = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volumeFala)
+        }
+
+        val totalRepeticoes = repeticoesTexto.coerceAtLeast(1)
+        for (i in 0 until totalRepeticoes) {
+            val modoFila = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            tts.speak(texto, modoFila, params, "fala_id_$i")
         }
     }
 
@@ -263,7 +392,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun capturarFotoDoQuadrado() {
         val capture = imageCapture ?: run {
-            Toast.makeText(this, "Câmera ainda não está pronta", Toast.LENGTH_SHORT).show()
+            if (modoAutoAtivo) {
+                agendarProximaCaptura()
+            }
             return
         }
 
@@ -296,6 +427,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             "Erro ao capturar foto: ${exception.localizedMessage ?: "falha"}",
                             Toast.LENGTH_LONG
                         ).show()
+                        if (modoAutoAtivo) {
+                            agendarProximaCaptura()
+                        }
                     }
                 }
             )
@@ -305,6 +439,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 "Erro ao preparar captura: ${e.localizedMessage ?: "falha"}",
                 Toast.LENGTH_LONG
             ).show()
+            if (modoAutoAtivo) {
+                agendarProximaCaptura()
+            }
         }
     }
 
@@ -397,6 +534,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             "Nenhum texto encontrado na imagem",
                             Toast.LENGTH_SHORT
                         ).show()
+                        if (modoAutoAtivo) {
+                            agendarProximaCaptura()
+                        }
                     } else {
                         edtTexto.setText(textoExtraido)
                         traduzirParaPortugues(textoExtraido)
@@ -408,6 +548,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         "Erro no OCR: ${erro.localizedMessage ?: "falha ao ler imagem"}",
                         Toast.LENGTH_LONG
                     ).show()
+                    if (modoAutoAtivo) {
+                        agendarProximaCaptura()
+                    }
                 }
         } catch (e: Exception) {
             Toast.makeText(
@@ -415,6 +558,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 "Não foi possível abrir a imagem: ${e.localizedMessage ?: "erro"}",
                 Toast.LENGTH_LONG
             ).show()
+            if (modoAutoAtivo) {
+                agendarProximaCaptura()
+            }
         }
     }
 
@@ -467,6 +613,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 runOnUiThread {
                     edtTexto.setText(resultadoFinal)
                     Toast.makeText(this, "Texto traduzido!", Toast.LENGTH_SHORT).show()
+                    if (modoAutoAtivo) {
+                        falarTextoAtual(resultadoFinal, forcarRepeticao = false)
+                        agendarProximaCaptura()
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -475,6 +625,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         "Erro na tradução online: ${e.localizedMessage ?: "sem ligação"}",
                         Toast.LENGTH_LONG
                     ).show()
+                    if (modoAutoAtivo) {
+                        agendarProximaCaptura()
+                    }
                 }
             }
         }.start()
@@ -531,6 +684,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        cancelarAgendamentoAuto()
         reconhecedorTexto.close()
         if (::tts.isInitialized) {
             tts.stop()
