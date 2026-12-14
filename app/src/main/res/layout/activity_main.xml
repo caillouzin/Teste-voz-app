@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F3F4F6"
+    android:background="#EEF2F6"
     android:fillViewport="true">
 
     <LinearLayout
@@ -12,6 +12,25 @@
         android:orientation="vertical"
         android:padding="16dp">
 
+        <!-- Cabeçalho -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Leitor e Tradutor de Texto"
+            android:textColor="#0F172A"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="14dp"
+            android:text="Captura, traduz e lê diálogos em voz alta"
+            android:textColor="#475569"
+            android:textSize="13sp" />
+
+        <!-- Quadrado de Câmera / Imagem -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardImagem"
             android:layout_width="match_parent"
@@ -19,13 +38,15 @@
             android:layout_marginBottom="14dp"
             android:visibility="gone"
             app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="3dp">
+            app:cardCornerRadius="18dp"
+            app:cardElevation="2dp"
+            app:strokeColor="#CBD5E1"
+            app:strokeWidth="1dp">
 
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="240dp"
-                android:background="#E5E7EB">
+                android:background="#0F172A">
 
                 <androidx.camera.view.PreviewView
                     android:id="@+id/previewCamera"
@@ -45,12 +66,16 @@
 
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Cartão de Texto e Ações -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
             app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="3dp">
+            app:cardCornerRadius="18dp"
+            app:cardElevation="2dp"
+            app:strokeColor="#E2E8F0"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -61,46 +86,54 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Leitor e Tradutor de Texto"
-                    android:textColor="#111827"
-                    android:textSize="20sp"
+                    android:text="TEXTO RECONHECIDO / TRADUZIDO"
+                    android:textColor="#64748B"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
 
                 <EditText
                     android:id="@+id/edtTexto"
                     android:layout_width="match_parent"
-                    android:layout_height="140dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="145dp"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/bg_campo_texto"
                     android:gravity="top|start"
                     android:hint="O texto lido ou traduzido aparece aqui..."
                     android:inputType="textMultiLine"
                     android:padding="12dp"
-                    android:textColor="#111827"
-                    android:textColorHint="#6B7280"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="14sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="14dp"
                     android:orientation="horizontal">
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnTirarFoto"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="50dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:text="Tirar Foto" />
+                        android:text="Tirar Foto"
+                        android:textAllCaps="false"
+                        app:backgroundTint="#2563EB"
+                        app:cornerRadius="12dp" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnLerImagem"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="50dp"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
-                        android:text="Ler Imagem" />
+                        android:text="Ler Imagem"
+                        android:textAllCaps="false"
+                        android:textColor="#1E293B"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="#CBD5E1" />
 
                 </LinearLayout>
 
@@ -110,41 +143,96 @@
                     android:layout_marginTop="8dp"
                     android:orientation="horizontal">
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnFalar"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:text="Falar Texto" />
+                        android:text="Falar Texto"
+                        android:textAllCaps="false"
+                        app:backgroundTint="#0F766E"
+                        app:cornerRadius="12dp" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnLimpar"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
-                        android:text="Limpar" />
+                        android:text="Limpar"
+                        android:textAllCaps="false"
+                        android:textColor="#B91C1C"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="#FECACA" />
 
                 </LinearLayout>
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Cartão de Modo Automático -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="#FFFFFF"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="2dp"
+            app:strokeColor="#E2E8F0"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="LEITURA AUTOMÁTICA"
+                    android:textColor="#64748B"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="10dp"
+                    android:background="#F8FAFC"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:padding="12dp">
 
-                    <TextView
+                    <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Modo auto (foto + traduzir + falar)"
-                        android:textColor="#111827"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
+                        android:orientation="vertical"
+                        android:paddingEnd="8dp">
 
-                    <Switch
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Modo automático contínuo"
+                            android:textColor="#0F172A"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Tira foto, traduz e fala automaticamente"
+                            android:textColor="#64748B"
+                            android:textSize="12sp" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
                         android:id="@+id/switchModoAuto"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content" />
@@ -154,92 +242,126 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="Intervalo entre fotos:"
-                    android:textColor="#374151"
+                    android:layout_marginTop="14dp"
+                    android:text="Intervalo entre fotos"
+                    android:textColor="#334155"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <Spinner
                     android:id="@+id/spinnerIntervalo"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="4dp" />
+                    android:layout_height="46dp"
+                    android:layout_marginTop="6dp"
+                    android:background="#F8FAFC"
+                    android:paddingHorizontal="8dp" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="Ler o mesmo texto:"
-                    android:textColor="#374151"
+                    android:layout_marginTop="14dp"
+                    android:text="Ler o mesmo texto"
+                    android:textColor="#334155"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <Spinner
                     android:id="@+id/spinnerRepeticoes"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="4dp" />
+                    android:layout_height="46dp"
+                    android:layout_marginTop="6dp"
+                    android:background="#F8FAFC"
+                    android:paddingHorizontal="8dp" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Cartão de Ajustes de Voz -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardBackgroundColor="#FFFFFF"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="2dp"
+            app:strokeColor="#E2E8F0"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="Voz:"
-                    android:textColor="#374151"
+                    android:text="AJUSTES DE VOZ"
+                    android:textColor="#64748B"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Voz"
+                    android:textColor="#334155"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <Spinner
                     android:id="@+id/spinnerVoz"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="4dp" />
+                    android:layout_height="46dp"
+                    android:layout_marginTop="6dp"
+                    android:background="#F8FAFC"
+                    android:paddingHorizontal="8dp" />
 
                 <TextView
                     android:id="@+id/txtTomLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="14dp"
                     android:text="Tom da voz: 1.0x"
-                    android:textColor="#374151"
+                    android:textColor="#334155"
                     android:textSize="13sp" />
 
                 <SeekBar
                     android:id="@+id/seekTom"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp" />
+                    android:layout_marginTop="6dp" />
 
                 <TextView
                     android:id="@+id/txtVelocidadeLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="14dp"
                     android:text="Velocidade da fala: 1.0x"
-                    android:textColor="#374151"
+                    android:textColor="#334155"
                     android:textSize="13sp" />
 
                 <SeekBar
                     android:id="@+id/seekVelocidade"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp" />
+                    android:layout_marginTop="6dp" />
 
                 <TextView
                     android:id="@+id/txtVolumeLabel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="14dp"
                     android:text="Volume da fala: 100%"
-                    android:textColor="#374151"
+                    android:textColor="#334155"
                     android:textSize="13sp" />
 
                 <SeekBar
                     android:id="@+id/seekVolume"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp" />
+                    android:layout_marginTop="6dp" />
 
             </LinearLayout>
 
