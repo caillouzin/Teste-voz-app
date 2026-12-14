@@ -2,6 +2,7 @@ package com.exemplo.testevoz
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -21,6 +22,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -120,10 +122,34 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
 
         edtTexto = findViewById(R.id.edtTexto)
+        savedInstanceState?.getString("texto_atual")?.let {
+            edtTexto.setText(it)
+        }
+
         previewCamera = findViewById(R.id.previewCamera)
         imgPreview = findViewById(R.id.imgPreview)
         cardImagem = findViewById(R.id.cardImagem)
         spinnerVoz = findViewById(R.id.spinnerVoz)
+
+        val switchModoNoturno = findViewById<Switch>(R.id.switchModoNoturno)
+        val modoNoturnoAtivo = when (AppCompatDelegate.getDefaultNightMode()) {
+            AppCompatDelegate.MODE_NIGHT_YES -> true
+            AppCompatDelegate.MODE_NIGHT_NO -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        }
+        switchModoNoturno.isChecked = modoNoturnoAtivo
+
+        switchModoNoturno.setOnCheckedChangeListener { _, isChecked ->
+            cancelarAgendamentoAuto()
+            AppCompatDelegate.setDefaultNightMode(
+                if (isChecked) {
+                    AppCompatDelegate.MODE_NIGHT_YES
+                } else {
+                    AppCompatDelegate.MODE_NIGHT_NO
+                }
+            )
+        }
 
         val btnFalar = findViewById<Button>(R.id.btnFalar)
         val btnTirarFoto = findViewById<Button>(R.id.btnTirarFoto)
@@ -313,6 +339,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             imgPreview.visibility = View.GONE
             imgPreview.setImageURI(null)
             cardImagem.visibility = View.GONE
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::edtTexto.isInitialized) {
+            outState.putString("texto_atual", edtTexto.text.toString())
         }
     }
 
