@@ -2,8 +2,10 @@ package com.exemplo.testevoz
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +17,8 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
@@ -22,7 +26,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -31,6 +34,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -71,6 +76,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val opcoesRepeticoes = listOf(1, 2, 3)
     private var repeticoesTexto = 1
     private var ultimoTextoFalado: String? = null
+
+    private val prefs by lazy {
+        getSharedPreferences("prefs_leitor_voz", MODE_PRIVATE)
+    }
 
     private val runnableProximaCaptura = Runnable {
         if (modoAutoAtivo && !isFinishing && !isDestroyed) {
@@ -132,23 +141,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         spinnerVoz = findViewById(R.id.spinnerVoz)
 
         val switchModoNoturno = findViewById<Switch>(R.id.switchModoNoturno)
-        val modoNoturnoAtivo = when (AppCompatDelegate.getDefaultNightMode()) {
-            AppCompatDelegate.MODE_NIGHT_YES -> true
-            AppCompatDelegate.MODE_NIGHT_NO -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
-        }
-        switchModoNoturno.isChecked = modoNoturnoAtivo
+        val modoNoturnoSalvo = prefs.getBoolean("modo_noturno", false)
+        switchModoNoturno.isChecked = modoNoturnoSalvo
+        aplicarTemaManual(modoNoturnoSalvo)
 
         switchModoNoturno.setOnCheckedChangeListener { _, isChecked ->
-            cancelarAgendamentoAuto()
-            AppCompatDelegate.setDefaultNightMode(
-                if (isChecked) {
-                    AppCompatDelegate.MODE_NIGHT_YES
-                } else {
-                    AppCompatDelegate.MODE_NIGHT_NO
-                }
-            )
+            prefs.edit().putBoolean("modo_noturno", isChecked).apply()
+            aplicarTemaManual(isChecked)
         }
 
         val btnFalar = findViewById<Button>(R.id.btnFalar)
@@ -341,6 +340,95 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             cardImagem.visibility = View.GONE
         }
     }
+
+    private fun aplicarTemaManual(noturno: Boolean) {
+        val fundoTela = Color.parseColor(if (noturno) "#0B0F19" else "#EEF2F6")
+        val fundoCard = Color.parseColor(if (noturno) "#161B26" else "#FFFFFF")
+        val bordaCard = Color.parseColor(if (noturno) "#262F40" else "#E2E8F0")
+        val textoPrincipal = Color.parseColor(if (noturno) "#F8FAFC" else "#0F172A")
+        val textoSecundario = Color.parseColor(if (noturno) "#94A3B8" else "#475569")
+        val textoLabel = Color.parseColor(if (noturno) "#E2E8F0" else "#334155")
+        val hintTexto = Color.parseColor(if (noturno) "#64748B" else "#94A3B8")
+        val caixaInterna = Color.parseColor(if (noturno) "#1E2636" else "#F8FAFC")
+        val campoEdtCor = Color.parseColor(if (noturno) "#0F1420" else "#FFFFFF")
+
+        findViewById<ScrollView>(R.id.scrollPrincipal).setBackgroundColor(fundoTela)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            window.statusBarColor = fundoTela
+            WindowCompat.getInsetsController(window, window.decorView)
+                .isAppearanceLightStatusBars = !noturno
+        }
+
+        findViewById<TextView>(R.id.txtTituloApp).setTextColor(textoPrincipal)
+        findViewById<TextView>(R.id.txtSubtituloApp).setTextColor(textoSecundario)
+        findViewById<TextView>(R.id.txtLabelModoNoturno).setTextColor(textoPrincipal)
+
+        listOf(
+            R.id.cardModoNoturno,
+            R.id.cardImagem,
+            R.id.cardTexto,
+            R.id.cardAuto,
+            R.id.cardVoz
+        ).forEach { id ->
+            findViewById<MaterialCardView>(id).apply {
+                setCardBackgroundColor(fundoCard)
+                strokeColor = bordaCard
+            }
+        }
+
+        listOf(R.id.txtSecaoTexto, R.id.txtSecaoAuto, R.id.txtSecaoVoz).forEach { id ->
+            findViewById<TextView>(id).setTextColor(textoSecundario)
+        }
+
+        listOf(
+            R.id.txtTituloModoAuto,
+            R.id.txtLabelIntervalo,
+            R.id.txtLabelRepeticoes,
+            R.id.txtLabelVoz,
+            R.id.txtTomLabel,
+            R.id.txtVelocidadeLabel,
+            R.id.txtVolumeLabel
+        ).forEach { id ->
+            findViewById<TextView>(id).setTextColor(textoLabel)
+        }
+        findViewById<TextView>(R.id.txtDescModoAuto).setTextColor(textoSecundario)
+
+        edtTexto.setTextColor(textoPrincipal)
+        edtTexto.setHintTextColor(hintTexto)
+        edtTexto.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 10f * resources.displayMetrics.density
+            setColor(campoEdtCor)
+            setStroke((1f * resources.displayMetrics.density).toInt(), bordaCard)
+        }
+
+        val criarCaixaSpinner = {
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 10f * resources.displayMetrics.density
+                setColor(caixaInterna)
+                setStroke((1f * resources.displayMetrics.density).toInt(), bordaCard)
+            }
+        }
+
+        findViewById<LinearLayout>(R.id.boxSwitchAuto).background = criarCaixaSpinner()
+        spinnerIntervaloOrNull()?.background = criarCaixaSpinner()
+        findViewById<Spinner>(R.id.spinnerRepeticoes).background = criarCaixaSpinner()
+        spinnerVoz.background = criarCaixaSpinner()
+
+        findViewById<MaterialButton>(R.id.btnLerImagem).apply {
+            setBackgroundColor(Color.parseColor(if (noturno) "#1E293B" else "#E2E8F0"))
+            setTextColor(Color.parseColor(if (noturno) "#E2E8F0" else "#1E293B"))
+        }
+
+        findViewById<MaterialButton>(R.id.btnLimpar).apply {
+            setBackgroundColor(Color.parseColor(if (noturno) "#451A1A" else "#FEE2E2"))
+            setTextColor(Color.parseColor(if (noturno) "#FCA5A5" else "#991B1B"))
+        }
+    }
+
+    private fun spinnerIntervaloOrNull(): Spinner? = findViewById(R.id.spinnerIntervalo)
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
