@@ -25,10 +25,47 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:layout_marginBottom="14dp"
+            android:layout_marginBottom="10dp"
             android:text="Captura, traduz e lê diálogos em voz alta"
             android:textColor="#475569"
             android:textSize="13sp" />
+
+        <!-- Barra superior: Modo Noturno -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="#FFFFFF"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="1dp"
+            app:strokeColor="#E2E8F0"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Modo noturno"
+                    android:textColor="#0F172A"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Switch
+                    android:id="@+id/switchModoNoturno"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Quadrado de Câmera / Imagem -->
         <com.google.android.material.card.MaterialCardView
@@ -124,7 +161,6 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnLerImagem"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="50dp"
                         android:layout_marginStart="6dp"
@@ -132,8 +168,8 @@
                         android:text="Ler Imagem"
                         android:textAllCaps="false"
                         android:textColor="#1E293B"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="#CBD5E1" />
+                        app:backgroundTint="#E2E8F0"
+                        app:cornerRadius="12dp" />
 
                 </LinearLayout>
 
@@ -156,16 +192,15 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnLimpar"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:text="Limpar"
                         android:textAllCaps="false"
-                        android:textColor="#B91C1C"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="#FECACA" />
+                        android:textColor="#991B1B"
+                        app:backgroundTint="#FEE2E2"
+                        app:cornerRadius="12dp" />
 
                 </LinearLayout>
 
@@ -232,7 +267,7 @@
 
                     </LinearLayout>
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
+                    <Switch
                         android:id="@+id/switchModoAuto"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content" />
