@@ -352,7 +352,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val caixaInterna = Color.parseColor(if (noturno) "#1E2636" else "#F8FAFC")
         val campoEdtCor = Color.parseColor(if (noturno) "#0F1420" else "#FFFFFF")
 
-        findViewById<ScrollView>(R.id.scrollPrincipal)?.setBackgroundColor(fundoTela)
+        findViewById<ScrollView>(R.id.scrollPrincipal).setBackgroundColor(fundoTela)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             window.statusBarColor = fundoTela
@@ -360,30 +360,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 .isAppearanceLightStatusBars = !noturno
         }
 
-        findViewById<TextView>(R.id.txtTituloApp)?.setTextColor(textoPrincipal)
-        findViewById<TextView>(R.id.txtSubtituloApp)?.setTextColor(textoSecundario)
-        findViewById<TextView>(R.id.txtLabelModoNoturno)?.setTextColor(textoPrincipal)
+        findViewById<TextView>(R.id.txtTituloApp).setTextColor(textoPrincipal)
+        findViewById<TextView>(R.id.txtSubtituloApp).setTextColor(textoSecundario)
+        findViewById<TextView>(R.id.txtLabelModoNoturno).setTextColor(textoPrincipal)
 
-        val cards = listOf(
+        listOf(
             R.id.cardModoNoturno,
             R.id.cardImagem,
             R.id.cardTexto,
             R.id.cardAuto,
             R.id.cardVoz
-        )
-        for (cardId in cards) {
-            findViewById<MaterialCardView>(cardId)?.apply {
+        ).forEach { id ->
+            findViewById<MaterialCardView>(id).apply {
                 setCardBackgroundColor(fundoCard)
                 strokeColor = bordaCard
             }
         }
 
-        val secoes = listOf(R.id.txtSecaoTexto, R.id.txtSecaoAuto, R.id.txtSecaoVoz)
-        for (secaoId in secoes) {
-            findViewById<TextView>(secaoId)?.setTextColor(textoSecundario)
+        listOf(R.id.txtSecaoTexto, R.id.txtSecaoAuto, R.id.txtSecaoVoz).forEach { id ->
+            findViewById<TextView>(id).setTextColor(textoSecundario)
         }
 
-        val labels = listOf(
+        listOf(
             R.id.txtTituloModoAuto,
             R.id.txtLabelIntervalo,
             R.id.txtLabelRepeticoes,
@@ -391,11 +389,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             R.id.txtTomLabel,
             R.id.txtVelocidadeLabel,
             R.id.txtVolumeLabel
-        )
-        for (labelId in labels) {
-            findViewById<TextView>(labelId)?.setTextColor(textoLabel)
+        ).forEach { id ->
+            findViewById<TextView>(id).setTextColor(textoLabel)
         }
-        findViewById<TextView>(R.id.txtDescModoAuto)?.setTextColor(textoSecundario)
+        findViewById<TextView>(R.id.txtDescModoAuto).setTextColor(textoSecundario)
 
         edtTexto.setTextColor(textoPrincipal)
         edtTexto.setHintTextColor(hintTexto)
@@ -415,17 +412,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
-        findViewById<LinearLayout>(R.id.boxSwitchAuto)?.background = criarCaixaSpinner()
+        findViewById<LinearLayout>(R.id.boxSwitchAuto).background = criarCaixaSpinner()
         spinnerIntervaloOrNull()?.background = criarCaixaSpinner()
-        findViewById<Spinner>(R.id.spinnerRepeticoes)?.background = criarCaixaSpinner()
+        findViewById<Spinner>(R.id.spinnerRepeticoes).background = criarCaixaSpinner()
         spinnerVoz.background = criarCaixaSpinner()
 
-        findViewById<MaterialButton>(R.id.btnLerImagem)?.apply {
+        findViewById<MaterialButton>(R.id.btnLerImagem).apply {
             setBackgroundColor(Color.parseColor(if (noturno) "#1E293B" else "#E2E8F0"))
             setTextColor(Color.parseColor(if (noturno) "#E2E8F0" else "#1E293B"))
         }
 
-        findViewById<MaterialButton>(R.id.btnLimpar)?.apply {
+        findViewById<MaterialButton>(R.id.btnLimpar).apply {
             setBackgroundColor(Color.parseColor(if (noturno) "#451A1A" else "#FEE2E2"))
             setTextColor(Color.parseColor(if (noturno) "#FCA5A5" else "#991B1B"))
         }
