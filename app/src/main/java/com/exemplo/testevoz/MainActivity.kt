@@ -1,6 +1,7 @@
 package com.exemplo.testevoz
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -9,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.view.View
@@ -26,6 +28,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -64,9 +67,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var previewCamera: PreviewView
     private lateinit var imgPreview: ImageView
     private lateinit var cardImagem: MaterialCardView
+    private lateinit var frameCameraContainer: View
     private var fotoCameraUri: Uri? = null
     private var cameraAtivaNoQuadrado = false
     private var imageCapture: ImageCapture? = null
+    private var cameraControlAtual: CameraControl? = null
+    private var zoomMinimo = 1.0f
+    private var zoomMaximo = 4.0f
+    private var indiceAlturaEnquadramento = 0
+    private val alturasEnquadramentoDp = listOf(300, 380, 220)
+    private val nomesAlturaEnquadramento = listOf("Média", "Alta", "Baixa")
+
+    private lateinit var switchBotaoFlutuante: Switch
+    private var aguardandoPermissaoSobreposicao = false
 
     private val handlerAuto = Handler(Looper.getMainLooper())
     private var modoAutoAtivo = false
@@ -136,8 +149,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         previewCamera = findViewById(R.id.previewCamera)
+        previewCamera.scaleType = PreviewView.ScaleType.FIT_CENTER
         imgPreview = findViewById(R.id.imgPreview)
+        imgPreview.scaleType = ImageView.ScaleType.FIT_CENTER
         cardImagem = findViewById(R.id.cardImagem)
+        frameCameraContainer = findViewById(R.id.frameCameraContainer)
         spinnerVoz = findViewById(R.id.spinnerVoz)
 
         val switchModoNoturno = findViewById<Switch>(R.id.switchModoNoturno)
@@ -148,6 +164,43 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         switchModoNoturno.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("modo_noturno", isChecked).apply()
             aplicarTemaManual(isChecked)
+        }
+
+        switchBotaoFlutuante = findViewById(R.id.switchBotaoFlutuante)
+        switchBotaoFlutuante.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                ativarBotaoFlutuante()
+            } else {
+                pararBotaoFlutuante()
+            }
+        }
+
+        val txtZoomLabel = findViewById<TextView>(R.id.txtZoomLabel)
+        val seekZoomCamera = findViewById<SeekBar>(R.id.seekZoomCamera)
+        val btnAlturaEnquadramento = findViewById<Button>(R.id.btnAlturaEnquadramento)
+
+        seekZoomCamera.max = 100
+        seekZoomCamera.progress = 0
+
+        seekZoomCamera.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val proporcao = progress / 100f
+                val zoomAlvo = zoomMinimo + (zoomMaximo - zoomMinimo) * proporcao
+                txtZoomLabel.text = String.format(Locale.getDefault(), "Zoom: %.1fx", zoomAlvo)
+                cameraControlAtual?.setZoomRatio(zoomAlvo)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        btnAlturaEnquadramento.setOnClickListener {
+            indiceAlturaEnquadramento = (indiceAlturaEnquadramento + 1) % alturasEnquadramentoDp.size
+            val novaAlturaDp = alturasEnquadramentoDp[indiceAlturaEnquadramento]
+            val params = frameCameraContainer.layoutParams
+            params.height = (novaAlturaDp * resources.displayMetrics.density).toInt()
+            frameCameraContainer.layoutParams = params
+            btnAlturaEnquadramento.text = "Altura: ${nomesAlturaEnquadramento[indiceAlturaEnquadramento]}"
         }
 
         val btnFalar = findViewById<Button>(R.id.btnFalar)
@@ -332,6 +385,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             } catch (_: Exception) {
             }
             cameraAtivaNoQuadrado = false
+            cameraControlAtual = null
             imageCapture = null
             edtTexto.setText("")
             previewCamera.visibility = View.GONE
@@ -339,6 +393,52 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             imgPreview.setImageURI(null)
             cardImagem.visibility = View.GONE
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (aguardandoPermissaoSobreposicao) {
+            aguardandoPermissaoSobreposicao = false
+            if (Settings.canDrawOverlays(this)) {
+                iniciarServicoBotaoFlutuante()
+            } else {
+                switchBotaoFlutuante.isChecked = false
+                Toast.makeText(
+                    this,
+                    "Permissão de sobreposição não concedida",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun ativarBotaoFlutuante() {
+        if (!Settings.canDrawOverlays(this)) {
+            aguardandoPermissaoSobreposicao = true
+            Toast.makeText(
+                this,
+                "Ative 'Exibir sobre outros apps' e volte ao app",
+                Toast.LENGTH_LONG
+            ).show()
+            val intentPermissao = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intentPermissao)
+            return
+        }
+        iniciarServicoBotaoFlutuante()
+    }
+
+    private fun iniciarServicoBotaoFlutuante() {
+        val intentServico = Intent(this, BotaoFlutuanteService::class.java)
+        ContextCompat.startForegroundService(this, intentServico)
+        Toast.makeText(this, "Botão flutuante ativado!", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun pararBotaoFlutuante() {
+        stopService(Intent(this, BotaoFlutuanteService::class.java))
+        Toast.makeText(this, "Botão flutuante desativado", Toast.LENGTH_SHORT).show()
     }
 
     private fun aplicarTemaManual(noturno: Boolean) {
@@ -363,6 +463,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<TextView>(R.id.txtTituloApp).setTextColor(textoPrincipal)
         findViewById<TextView>(R.id.txtSubtituloApp).setTextColor(textoSecundario)
         findViewById<TextView>(R.id.txtLabelModoNoturno).setTextColor(textoPrincipal)
+        findViewById<TextView>(R.id.txtLabelFlutuante).setTextColor(textoPrincipal)
+        findViewById<TextView>(R.id.txtZoomLabel).setTextColor(textoLabel)
 
         listOf(
             R.id.cardModoNoturno,
@@ -413,11 +515,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         findViewById<LinearLayout>(R.id.boxSwitchAuto).background = criarCaixaSpinner()
-        spinnerIntervaloOrNull()?.background = criarCaixaSpinner()
+        findViewById<Spinner>(R.id.spinnerIntervalo).background = criarCaixaSpinner()
         findViewById<Spinner>(R.id.spinnerRepeticoes).background = criarCaixaSpinner()
         spinnerVoz.background = criarCaixaSpinner()
 
         findViewById<MaterialButton>(R.id.btnLerImagem).apply {
+            setBackgroundColor(Color.parseColor(if (noturno) "#1E293B" else "#E2E8F0"))
+            setTextColor(Color.parseColor(if (noturno) "#E2E8F0" else "#1E293B"))
+        }
+
+        findViewById<MaterialButton>(R.id.btnAlturaEnquadramento).apply {
             setBackgroundColor(Color.parseColor(if (noturno) "#1E293B" else "#E2E8F0"))
             setTextColor(Color.parseColor(if (noturno) "#E2E8F0" else "#1E293B"))
         }
@@ -427,8 +534,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setTextColor(Color.parseColor(if (noturno) "#FCA5A5" else "#991B1B"))
         }
     }
-
-    private fun spinnerIntervaloOrNull(): Spinner? = findViewById(R.id.spinnerIntervalo)
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -487,6 +592,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         cameraProviderFuture.addListener({
             try {
                 val cameraProvider = cameraProviderFuture.get()
+                previewCamera.scaleType = PreviewView.ScaleType.FIT_CENTER
                 val preview = Preview.Builder().build().also {
                     it.setSurfaceProvider(previewCamera.surfaceProvider)
                 }
@@ -494,7 +600,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
                 val seletorCamera = CameraSelector.DEFAULT_BACK_CAMERA
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(this, seletorCamera, preview, imageCapture)
+                val camera = cameraProvider.bindToLifecycle(this, seletorCamera, preview, imageCapture)
+                cameraControlAtual = camera.cameraControl
+                val zoomState = camera.cameraInfo.zoomState.value
+                if (zoomState != null) {
+                    zoomMinimo = zoomState.minZoomRatio
+                    zoomMaximo = zoomState.maxZoomRatio.coerceAtMost(8.0f)
+                }
 
                 cameraAtivaNoQuadrado = true
                 cardImagem.visibility = View.VISIBLE
@@ -502,6 +614,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 previewCamera.visibility = View.VISIBLE
             } catch (e: Exception) {
                 cameraAtivaNoQuadrado = false
+                cameraControlAtual = null
                 Toast.makeText(
                     this,
                     "Erro ao iniciar câmera no quadrado: ${e.localizedMessage ?: "falha"}",
@@ -569,13 +682,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun exibirImagemEmQuadrado(uri: Uri) {
         cardImagem.visibility = View.VISIBLE
         imgPreview.visibility = View.VISIBLE
+        imgPreview.scaleType = ImageView.ScaleType.FIT_CENTER
         imgPreview.post {
-            val lado = imgPreview.width
-            if (lado > 0) {
-                val params = imgPreview.layoutParams
-                params.height = lado
-                imgPreview.layoutParams = params
-            }
             imgPreview.setImageDrawable(null)
             imgPreview.setImageURI(uri)
             imgPreview.invalidate()
