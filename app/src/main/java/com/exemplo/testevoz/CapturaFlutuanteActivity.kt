@@ -79,7 +79,12 @@ class CapturaFlutuanteActivity : AppCompatActivity(), TextToSpeech.OnInitListene
 
         val linhaBotoes = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            topMargin = (12 * resources.displayMetrics.density).toInt()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (12 * resources.displayMetrics.density).toInt()
+            }
         }
 
         val btnCapturar = Button(this).apply {
