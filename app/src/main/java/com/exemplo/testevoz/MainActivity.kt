@@ -77,6 +77,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var repeticoesTexto = 1
     private var ultimoTextoFalado: String? = null
 
+    // Cache e controle de estabilidade/velocidade da tradução online
+    private var ultimoTextoOrigemNormalizado: String = ""
+    private var ultimaTraducaoGerada: String = ""
+    private var traducaoEmAndamento: Boolean = false
+    private var geracaoTraducao: Int = 0
+
     private val prefs by lazy {
         getSharedPreferences("prefs_leitor_voz", MODE_PRIVATE)
     }
@@ -228,6 +234,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 Toast.makeText(this, "Modo automático ativado", Toast.LENGTH_SHORT).show()
             } else {
                 cancelarAgendamentoAuto()
+                traducaoEmAndamento = false
+                geracaoTraducao++
                 if (::tts.isInitialized) {
                     tts.stop()
                 }
@@ -324,6 +332,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             modoAutoAtivo = false
             switchModoAuto.isChecked = false
             ultimoTextoFalado = null
+            ultimoTextoOrigemNormalizado = ""
+            ultimaTraducaoGerada = ""
+            traducaoEmAndamento = false
+            geracaoTraducao++
             if (::tts.isInitialized) {
                 tts.stop()
             }
@@ -339,6 +351,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             imgPreview.setImageURI(null)
             cardImagem.visibility = View.GONE
         }
+    }
+
+    private fun normalizarTextoComparacao(texto: String): String {
+        return texto.trim().replace(Regex("\\s+"), " ").lowercase(Locale.getDefault())
     }
 
     private fun aplicarTemaManual(noturno: Boolean) {
@@ -644,22 +660,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun reconhecerTextoDaImagem(uri: Uri) {
         try {
             val imagem = InputImage.fromFilePath(this, uri)
-            Toast.makeText(this, "A ler texto da imagem...", Toast.LENGTH_SHORT).show()
+            if (!modoAutoAtivo) {
+                Toast.makeText(this, "A ler texto da imagem...", Toast.LENGTH_SHORT).show()
+            }
 
             reconhecedorTexto.process(imagem)
                 .addOnSuccessListener { visionText ->
                     val textoExtraido = visionText.text.trim()
                     if (textoExtraido.isEmpty()) {
-                        Toast.makeText(
-                            this,
-                            "Nenhum texto encontrado na imagem",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        if (!modoAutoAtivo) {
+                            Toast.makeText(
+                                this,
+                                "Nenhum texto encontrado na imagem",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                         if (modoAutoAtivo) {
                             agendarProximaCaptura()
                         }
                     } else {
-                        edtTexto.setText(textoExtraido)
                         traduzirParaPortugues(textoExtraido)
                     }
                 }
@@ -686,21 +705,54 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun traduzirParaPortugues(textoOriginal: String) {
-        Toast.makeText(this, "A traduzir online...", Toast.LENGTH_SHORT).show()
+        val textoLimpo = textoOriginal.trim()
+        if (textoLimpo.isEmpty()) {
+            if (modoAutoAtivo) agendarProximaCaptura()
+            return
+        }
 
-        val blocos = dividirEmBlocos(textoOriginal, 400)
+        val chaveNormalizada = normalizarTextoComparacao(textoLimpo)
+
+        // Se o texto na tela não mudou, reaproveita imediatamente o cache sem bater na API
+        if (chaveNormalizada == ultimoTextoOrigemNormalizado && ultimaTraducaoGerada.isNotBlank()) {
+            edtTexto.setText(ultimaTraducaoGerada)
+            if (modoAutoAtivo) {
+                falarTextoAtual(ultimaTraducaoGerada, forcarRepeticao = false)
+                agendarProximaCaptura()
+            }
+            return
+        }
+
+        // Evita sobreposição de traduções no modo automático
+        if (traducaoEmAndamento) {
+            if (modoAutoAtivo) agendarProximaCaptura()
+            return
+        }
+
+        traducaoEmAndamento = true
+        val geracaoAtual = ++geracaoTraducao
+
+        if (!modoAutoAtivo) {
+            Toast.makeText(this, "A traduzir online...", Toast.LENGTH_SHORT).show()
+        }
+
+        val blocos = dividirEmBlocos(textoLimpo, 700)
 
         Thread {
             try {
                 val traducaoCompleta = StringBuilder()
 
                 for (bloco in blocos) {
+                    if (geracaoAtual != geracaoTraducao) {
+                        throw InterruptedException("Traducao substituida por nova captura")
+                    }
+
                     val textoCodificado = URLEncoder.encode(bloco, "UTF-8")
                     val url = URL("https://api.mymemory.translated.net/get?q=$textoCodificado&langpair=en|pt")
                     val conexao = (url.openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
-                        connectTimeout = 10000
-                        readTimeout = 10000
+                        connectTimeout = 5000
+                        readTimeout = 6000
                     }
 
                     try {
@@ -730,23 +782,43 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                 }
 
-                val resultadoFinal = traducaoCompleta.toString()
+                val resultadoFinal = traducaoCompleta.toString().trim().ifEmpty { textoLimpo }
                 runOnUiThread {
+                    traducaoEmAndamento = false
+                    if (isFinishing || isDestroyed || geracaoAtual != geracaoTraducao) {
+                        if (modoAutoAtivo) agendarProximaCaptura()
+                        return@runOnUiThread
+                    }
+
+                    ultimoTextoOrigemNormalizado = chaveNormalizada
+                    ultimaTraducaoGerada = resultadoFinal
+
                     edtTexto.setText(resultadoFinal)
-                    Toast.makeText(this, "Texto traduzido!", Toast.LENGTH_SHORT).show()
-                    if (modoAutoAtivo) {
+                    if (!modoAutoAtivo) {
+                        Toast.makeText(this, "Texto traduzido!", Toast.LENGTH_SHORT).show()
+                    } else {
                         falarTextoAtual(resultadoFinal, forcarRepeticao = false)
                         agendarProximaCaptura()
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    Toast.makeText(
-                        this,
-                        "Erro na tradução online: ${e.localizedMessage ?: "sem ligação"}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    if (modoAutoAtivo) {
+                    traducaoEmAndamento = false
+                    if (isFinishing || isDestroyed || geracaoAtual != geracaoTraducao) {
+                        if (modoAutoAtivo) agendarProximaCaptura()
+                        return@runOnUiThread
+                    }
+
+                    // Fallback: mantém o texto original reconhecido para não travar o fluxo
+                    edtTexto.setText(textoLimpo)
+                    if (!modoAutoAtivo) {
+                        Toast.makeText(
+                            this,
+                            "Falha na tradução online: exibindo texto original",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        falarTextoAtual(textoLimpo, forcarRepeticao = false)
                         agendarProximaCaptura()
                     }
                 }
