@@ -364,24 +364,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<TextView>(R.id.txtSubtituloApp)?.setTextColor(textoSecundario)
         findViewById<TextView>(R.id.txtLabelModoNoturno)?.setTextColor(textoPrincipal)
 
-        listOf(
+        val cards = listOf(
             R.id.cardModoNoturno,
             R.id.cardImagem,
             R.id.cardTexto,
             R.id.cardAuto,
             R.id.cardVoz
-        ).forEach { viewId ->
-            findViewById<MaterialCardView>(viewId)?.apply {
+        )
+        for (cardId in cards) {
+            findViewById<MaterialCardView>(cardId)?.apply {
                 setCardBackgroundColor(fundoCard)
                 strokeColor = bordaCard
             }
         }
 
-        listOf(R.id.txtSecaoTexto, R.id.txtSecaoAuto, R.id.txtSecaoVoz).forEach { viewId ->
-            findViewById<TextView>(viewId)?.setTextColor(textoSecundario)
+        val secoes = listOf(R.id.txtSecaoTexto, R.id.txtSecaoAuto, R.id.txtSecaoVoz)
+        for (secaoId in secoes) {
+            findViewById<TextView>(secaoId)?.setTextColor(textoSecundario)
         }
 
-        listOf(
+        val labels = listOf(
             R.id.txtTituloModoAuto,
             R.id.txtLabelIntervalo,
             R.id.txtLabelRepeticoes,
@@ -389,8 +391,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             R.id.txtTomLabel,
             R.id.txtVelocidadeLabel,
             R.id.txtVolumeLabel
-        ).forEach { viewId ->
-            findViewById<TextView>(viewId)?.setTextColor(textoLabel)
+        )
+        for (labelId in labels) {
+            findViewById<TextView>(labelId)?.setTextColor(textoLabel)
         }
         findViewById<TextView>(R.id.txtDescModoAuto)?.setTextColor(textoSecundario)
 
