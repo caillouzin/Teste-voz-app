@@ -36,7 +36,10 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.mlkit.vision.common.InputImage
@@ -135,6 +138,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        val raizScroll = findViewById<ScrollView>(R.id.scrollPrincipal)
+        val paddingTopOriginal = raizScroll.paddingTop
+        val paddingBottomOriginal = raizScroll.paddingBottom
+        val folgaExtraTopo = (8f * resources.displayMetrics.density).toInt()
+
+        ViewCompat.setOnApplyWindowInsetsListener(raizScroll) { view, insets ->
+            val barras = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.updatePadding(
+                top = paddingTopOriginal + barras.top + folgaExtraTopo,
+                bottom = paddingBottomOriginal + barras.bottom
+            )
+            insets
+        }
+
+        findViewById<TextView>(R.id.txtTituloApp)?.visibility = View.GONE
+        findViewById<TextView>(R.id.txtSubtituloApp)?.visibility = View.GONE
 
         tts = TextToSpeech(this, this)
 
@@ -378,8 +398,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 .isAppearanceLightStatusBars = !noturno
         }
 
-        findViewById<TextView>(R.id.txtTituloApp).setTextColor(textoPrincipal)
-        findViewById<TextView>(R.id.txtSubtituloApp).setTextColor(textoSecundario)
+        findViewById<TextView>(R.id.txtTituloApp)?.setTextColor(textoPrincipal)
+        findViewById<TextView>(R.id.txtSubtituloApp)?.setTextColor(textoSecundario)
         findViewById<TextView>(R.id.txtLabelModoNoturno).setTextColor(textoPrincipal)
 
         listOf(
