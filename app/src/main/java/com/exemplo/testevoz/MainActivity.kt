@@ -259,9 +259,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (!cameraAtivaNoQuadrado) {
                     verificarPermissaoEAbrirCameraNoQuadrado()
                 } else {
-                    capturarFotoDoQuadrado()
+                    cardImagem.visibility = View.VISIBLE
+                    imgPreview.visibility = View.GONE
+                    previewCamera.visibility = View.VISIBLE
+                    agendarProximaCaptura()
                 }
-                Toast.makeText(this, "Modo automático ativado", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    "Modo automático ligado — aponta a câmera antes da leitura",
+                    Toast.LENGTH_SHORT
+                ).show()
             } else {
                 cancelarAgendamentoAuto()
                 traducaoEmAndamento = false
