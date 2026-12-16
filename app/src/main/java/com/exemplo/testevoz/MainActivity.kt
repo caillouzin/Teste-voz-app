@@ -69,6 +69,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var previewCamera: PreviewView
     private lateinit var imgPreview: ImageView
     private lateinit var cardImagem: MaterialCardView
+    private lateinit var switchModoNoturno: Switch
+    private lateinit var btnLerImagem: MaterialButton
+    private lateinit var btnLimpar: MaterialButton
     private var fotoCameraUri: Uri? = null
     private var cameraAtivaNoQuadrado = false
     private var imageCapture: ImageCapture? = null
@@ -169,7 +172,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         cardImagem = findViewById(R.id.cardImagem)
         spinnerVoz = findViewById(R.id.spinnerVoz)
 
-        val switchModoNoturno = findViewById<Switch>(R.id.switchModoNoturno)
+        val btnFalar = findViewById<Button>(R.id.btnFalar)
+        val btnTirarFoto = findViewById<Button>(R.id.btnTirarFoto)
+        btnLerImagem = findViewById(R.id.btnLerImagem)
+        btnLimpar = findViewById(R.id.btnLimpar)
+
+        configurarIconeBotao(btnTirarFoto, R.drawable.ic_camera, Color.WHITE)
+        configurarIconeBotao(btnFalar, R.drawable.ic_volume, Color.WHITE)
+
+        switchModoNoturno = findViewById(R.id.switchModoNoturno)
         val modoNoturnoSalvo = prefs.getBoolean("modo_noturno", false)
         switchModoNoturno.isChecked = modoNoturnoSalvo
         aplicarTemaManual(modoNoturnoSalvo)
@@ -179,10 +190,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             aplicarTemaManual(isChecked)
         }
 
-        val btnFalar = findViewById<Button>(R.id.btnFalar)
-        val btnTirarFoto = findViewById<Button>(R.id.btnTirarFoto)
-        val btnLerImagem = findViewById<Button>(R.id.btnLerImagem)
-        val btnLimpar = findViewById<Button>(R.id.btnLimpar)
         val switchModoAuto = findViewById<Switch>(R.id.switchModoAuto)
         val spinnerIntervalo = findViewById<Spinner>(R.id.spinnerIntervalo)
         val spinnerRepeticoes = findViewById<Spinner>(R.id.spinnerRepeticoes)
@@ -379,16 +386,59 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         return texto.trim().replace(Regex("\\s+"), " ").lowercase(Locale.getDefault())
     }
 
+    private fun configurarIconeBotao(
+        botao: Button,
+        drawableRes: Int,
+        corTint: Int
+    ) {
+        val icone = ContextCompat.getDrawable(this, drawableRes)?.mutate()?.apply {
+            setTint(corTint)
+            setBounds(0, 0, intrinsicWidth, intrinsicHeight)
+        }
+
+        if (botao is MaterialButton) {
+            botao.icon = icone
+            botao.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            botao.iconPadding = (8f * resources.displayMetrics.density).toInt()
+        } else {
+            botao.setCompoundDrawables(icone, null, null, null)
+            botao.compoundDrawablePadding = (8f * resources.displayMetrics.density).toInt()
+        }
+    }
+
+    private fun atualizarIconeModoNoturno(noturno: Boolean) {
+        val drawableRes = if (noturno) R.drawable.ic_moon else R.drawable.ic_sun
+        val icone = ContextCompat.getDrawable(this, drawableRes)?.mutate()?.apply {
+            val corIcone = Color.parseColor(if (noturno) "#8CE8FF" else "#1D63DC")
+            setTint(corIcone)
+            setBounds(0, 0, intrinsicWidth, intrinsicHeight)
+        }
+        switchModoNoturno.setCompoundDrawables(icone, null, null, null)
+        switchModoNoturno.compoundDrawablePadding = (8f * resources.displayMetrics.density).toInt()
+    }
+
+    private fun atualizarIconesBotoesTema(noturno: Boolean) {
+        val corTextoLer = Color.parseColor(if (noturno) "#FFFFFF" else "#143D99")
+        val corTextoLimpar = Color.parseColor(if (noturno) "#FCA5A5" else "#991B1B")
+
+        configurarIconeBotao(btnLerImagem, R.drawable.ic_image, corTextoLer)
+        configurarIconeBotao(btnLimpar, R.drawable.ic_delete, corTextoLimpar)
+    }
+
     private fun aplicarTemaManual(noturno: Boolean) {
-        val fundoTela = Color.parseColor(if (noturno) "#0B0F19" else "#EEF2F6")
-        val fundoCard = Color.parseColor(if (noturno) "#161B26" else "#FFFFFF")
-        val bordaCard = Color.parseColor(if (noturno) "#262F40" else "#E2E8F0")
-        val textoPrincipal = Color.parseColor(if (noturno) "#F8FAFC" else "#0F172A")
-        val textoSecundario = Color.parseColor(if (noturno) "#94A3B8" else "#475569")
-        val textoLabel = Color.parseColor(if (noturno) "#E2E8F0" else "#334155")
-        val hintTexto = Color.parseColor(if (noturno) "#64748B" else "#94A3B8")
-        val caixaInterna = Color.parseColor(if (noturno) "#1E2636" else "#F8FAFC")
-        val campoEdtCor = Color.parseColor(if (noturno) "#0F1420" else "#FFFFFF")
+        val azulPrimario = Color.parseColor("#1D63DC")
+        val azulSecundario = Color.parseColor("#143D99")
+        val azulDestaque = Color.parseColor("#8CE8FF")
+
+        val fundoTela = Color.parseColor(if (noturno) "#070D1A" else "#EBF2FC")
+        val fundoCard = Color.parseColor(if (noturno) "#0F1A2E" else "#FFFFFF")
+        val bordaCard = Color.parseColor(if (noturno) "#143D99" else "#C7D8F5")
+        val textoPrincipal = Color.parseColor(if (noturno) "#F0F6FF" else "#0B1933")
+        val textoSecundario = Color.parseColor(if (noturno) "#8BA3C7" else "#3B527A")
+        val textoLabel = Color.parseColor(if (noturno) "#DCE8FA" else "#143D99")
+        val hintTexto = Color.parseColor(if (noturno) "#5D769C" else "#6B82A8")
+        val caixaInterna = Color.parseColor(if (noturno) "#14233D" else "#F4F8FF")
+        val campoEdtCor = Color.parseColor(if (noturno) "#0B1324" else "#FFFFFF")
 
         findViewById<ScrollView>(R.id.scrollPrincipal).setBackgroundColor(fundoTela)
 
@@ -416,7 +466,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         listOf(R.id.txtSecaoTexto, R.id.txtSecaoAuto, R.id.txtSecaoVoz).forEach { id ->
-            findViewById<TextView>(id).setTextColor(textoSecundario)
+            findViewById<TextView>(id).setTextColor(if (noturno) azulDestaque else azulPrimario)
         }
 
         listOf(
@@ -455,15 +505,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<Spinner>(R.id.spinnerRepeticoes).background = criarCaixaSpinner()
         spinnerVoz.background = criarCaixaSpinner()
 
-        findViewById<MaterialButton>(R.id.btnLerImagem).apply {
-            setBackgroundColor(Color.parseColor(if (noturno) "#1E293B" else "#E2E8F0"))
-            setTextColor(Color.parseColor(if (noturno) "#E2E8F0" else "#1E293B"))
+        btnLerImagem.apply {
+            setBackgroundColor(if (noturno) azulPrimario else azulDestaque)
+            setTextColor(if (noturno) Color.WHITE else azulSecundario)
         }
 
-        findViewById<MaterialButton>(R.id.btnLimpar).apply {
-            setBackgroundColor(Color.parseColor(if (noturno) "#451A1A" else "#FEE2E2"))
+        btnLimpar.apply {
+            setBackgroundColor(Color.parseColor(if (noturno) "#3B151A" else "#FEE2E2"))
             setTextColor(Color.parseColor(if (noturno) "#FCA5A5" else "#991B1B"))
         }
+
+        atualizarIconeModoNoturno(noturno)
+        atualizarIconesBotoesTema(noturno)
     }
 
     private fun spinnerIntervaloOrNull(): Spinner? = findViewById(R.id.spinnerIntervalo)
@@ -754,7 +807,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         val chaveNormalizada = normalizarTextoComparacao(textoLimpo)
 
-        // Se o texto na tela não mudou, reaproveita imediatamente o cache sem bater na API
         if (chaveNormalizada == ultimoTextoOrigemNormalizado && ultimaTraducaoGerada.isNotBlank()) {
             edtTexto.setText(ultimaTraducaoGerada)
             if (modoAutoAtivo) {
@@ -764,7 +816,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             return
         }
 
-        // Evita sobreposição de traduções no modo automático
         if (traducaoEmAndamento) {
             if (modoAutoAtivo) agendarProximaCaptura()
             return
@@ -850,7 +901,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         return@runOnUiThread
                     }
 
-                    // Fallback: mantém o texto original reconhecido para não travar o fluxo
                     edtTexto.setText(textoLimpo)
                     if (!modoAutoAtivo) {
                         Toast.makeText(
